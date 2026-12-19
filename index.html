@@ -14,27 +14,16 @@
       <h1 class="text-2xl font-bold mt-1">Voter Login</h1>
       <p id="gmailStatus" class="text-xs text-slate-400 mt-1">Checking Gmail session...</p>
     </div>
+
     <button id="googleBtn" type="button"
       class="w-full rounded-xl bg-white hover:bg-slate-200 text-slate-950 font-semibold py-2.5 transition">
       Continue with Google (Gmail)
     </button>
 
-    <form id="voterForm" class="space-y-4 pt-2 border-t border-slate-800">
-      <div>
-        <label class="block text-sm text-slate-300 mb-1">Shared Voter ID</label>
-        <input id="voterCode" type="text" required placeholder="CEIT5"
-          class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 focus:outline-none focus:border-emerald-500" />
-      </div>
-      <div>
-        <label class="block text-sm text-slate-300 mb-1">Shared Password</label>
-        <input id="password" type="password" required placeholder="••••••••"
-          class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 focus:outline-none focus:border-emerald-500" />
-      </div>
-      <button type="submit"
-        class="w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold py-2.5 transition">
-        Continue to Voting
-      </button>
-    </form>
+    <button id="continueVoteBtn" type="button"
+      class="hidden w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold py-2.5 transition">
+      Continue to Voting
+    </button>
 
     <p id="msg" class="text-sm text-rose-400 min-h-[1.25rem]"></p>
 
@@ -51,16 +40,32 @@
 
     const statusEl = document.getElementById("gmailStatus");
     const msgEl = document.getElementById("msg");
+    const continueBtn = document.getElementById("continueVoteBtn");
+
+    function goVote() {
+      window.location.href = "./vote.html";
+    }
 
     async function checkSession() {
       const { data: { session } } = await sb.auth.getSession();
       if (session?.user?.email) {
         statusEl.textContent = `Gmail connected: ${session.user.email}`;
         statusEl.className = "text-xs text-emerald-400 mt-1";
+        continueBtn.classList.remove("hidden");
+        goVote();
       } else {
         statusEl.textContent = "Step 1: Sign in with Gmail first.";
       }
     }
+
+    sb.auth.onAuthStateChange((_event, session) => {
+      if (session?.user?.email) {
+        statusEl.textContent = `Gmail connected: ${session.user.email}`;
+        statusEl.className = "text-xs text-emerald-400 mt-1";
+        continueBtn.classList.remove("hidden");
+        goVote();
+      }
+    });
 
     document.getElementById("googleBtn").addEventListener("click", async () => {
       msgEl.textContent = "";
@@ -71,20 +76,7 @@
       if (error) msgEl.textContent = error.message;
     });
 
-    document.getElementById("voterForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      msgEl.textContent = "";
-      const { data: { session } } = await sb.auth.getSession();
-      if (!session?.user?.email) {
-        msgEl.textContent = "အရင်ဆုံး Continue with Google ဖြင့် Gmail Login ဝင်ပါ။";
-        return;
-      }
-      sessionStorage.setItem("shared_voter_auth", JSON.stringify({
-        voter_code: document.getElementById("voterCode").value.trim(),
-        password: document.getElementById("password").value
-      }));
-      window.location.href = "./vote.html";
-    });
+    continueBtn.addEventListener("click", goVote);
 
     checkSession();
   </script>
