@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CEIT 5th Batch Voting - Live Results</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 p-4 md:p-8">
+  <div class="max-w-3xl mx-auto rounded-2xl bg-slate-900 border border-slate-800 p-6 space-y-6 shadow-xl">
+    <!-- Header -->
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <p class="text-xs uppercase tracking-wider text-sky-400 font-semibold">CEIT 5th Batch</p>
+        <h1 class="text-2xl font-bold mt-1">Live Voting Results (ICEIT 1 - ICEIT 45)</h1>
+        <p id="summaryText" class="text-sm text-slate-400 mt-1">Checking access...</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button
+          id="refreshBtn"
+          type="button"
+          class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-medium"
+        >
+          Refresh
+        </button>
+        <a
+          href="voting.html"
+          class="px-3.5 py-2 rounded-xl bg-sky-500 text-slate-950 hover:bg-sky-400 text-sm font-semibold"
+        >
+          Back to Vote
+        </a>
+      </div>
+    </div>
+
+    <!-- KPI Cards + CSV Export -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div class="rounded-xl bg-slate-950 border border-slate-800 p-4">
+        <p class="text-xs text-slate-400">Total Votes</p>
+        <p id="totalVotesEl" class="text-2xl font-bold mt-1">0</p>
+      </div>
+      <div class="rounded-xl bg-slate-950 border border-slate-800 p-4">
+        <p class="text-xs text-slate-400">Leading Choice</p>
+        <p id="leaderEl" class="text-lg font-bold text-sky-400 mt-1">-</p>
+      </div>
+      <div class="rounded-xl bg-slate-950 border border-slate-800 p-4 flex items-center justify-between gap-2">
+        <div>
+          <p class="text-xs text-slate-400">Admin Report</p>
+          <p class="text-sm font-medium mt-1">Download CSV</p>
+        </div>
+        <button
+          id="exportCsvBtn"
+          type="button"
+          disabled
+          class="px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400 disabled:opacity-40"
+        >
+          CSV
+        </button>
+      </div>
+    </div>
+
+    <!-- Admin Deadline Editor (Admin Gmail only) -->
+    <div id="adminDeadlinePanel" class="hidden rounded-xl bg-slate-950 border border-slate-800 p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p class="text-xs uppercase tracking-wider text-amber-400 font-semibold">Admin Controls</p>
+          <p class="text-sm text-slate-300">Change voting deadline / results unlock time</p>
+        </div>
+        <span id="deadlineStatus" class="text-xs text-slate-400"></span>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <input
+          id="deadlineInput"
+          type="datetime-local"
+          class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-slate-100 focus:outline-none focus:border-amber-400"
+        />
+        <button
+          id="saveDeadlineBtn"
+          type="button"
+          class="px-4 py-2 rounded-xl bg-amber-400 text-slate-950 text-sm font-semibold hover:bg-amber-300 disabled:opacity-50"
+        >
+          Save Deadline
+        </button>
+      </div>
+    </div>
+
+    <!-- Search & Sort -->
+    <div class="flex flex-wrap items-center gap-3">
+      <input
+        id="searchInput"
+        type="text"
+        placeholder="Filter ICEIT 1 to ICEIT 45..."
+        class="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm focus:outline-none focus:border-sky-500"
+      />
+      <select
+        id="sortSelect"
+        class="px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm focus:outline-none focus:border-sky-500"
+      >
+        <option value="votes">Sort: Highest Votes</option>
+        <option value="order">Sort: ICEIT 1 → 45</option>
+      </select>
+    </div>
+
+    <!-- Results / Countdown Container -->
+    <div id="resultsList" class="space-y-2.5 max-h-[60vh] overflow-y-auto pr-1"></div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://pvwnscixofzoxnvmxand.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_NEXOOh-R1mHvuGxtKag7Uw_pvpM4Ld7";
+    const ADMIN_EMAIL = "minthantkyaw.boy@gmail.com";
+
+    const CANDIDATES = Array.from({ length: 45 }, function (_, i) {
+      return "ICEIT " + (i + 1);
+    });
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const summaryText = document.getElementById("summaryText");
+    const resultsList = document.getElementById("resultsList");
+    const totalVotesEl = document.getElementById("totalVotesEl");
+    const leaderEl = document.getElementById("leaderEl");
+    const exportCsvBtn = document.getElementById("exportCsvBtn");
+    const refreshBtn = document.getElementById("refreshBtn");
+    const searchInput = document.getElementById("searchInput");
+    const sortSelect = document.getElementById("sortSelect");
+
+    const adminDeadlinePanel = document.getElementById("adminDeadlinePanel");
+    const deadlineInput = document.getElementById("deadlineInput");
+    const saveDeadlineBtn = document.getElementById("saveDeadlineBtn");
+    const deadlineStatus = document.getElementById("deadlineStatus");
+
+    let counts = Object.fromEntries(CANDIDATES.map(function (c) {
+      return [c, 0];
+    }));
+    let totalVotes = 0;
+
+    function toLocalDatetimeValue(date) {
+      const pad = function (n) {
+        return String(n).padStart(2, "0");
+      };
+      return (
+        date.getFullYear() +
+        "-" +
+        pad(date.getMonth() + 1) +
+        "-" +
+        pad(date.getDate()) +
+        "T" +
+        pad(date.getHours()) +
+        ":" +
+        pad(date.getMinutes())
+      );
+    }
+
+    function syncAdminDeadlineUI(isAdmin, openAt) {
+      if (!isAdmin) {
+        adminDeadlinePanel.classList.add("hidden");
+        return;
+      }
+      adminDeadlinePanel.classList.remove("hidden");
+      if (openAt) {
+        deadlineInput.value = toLocalDatetimeValue(openAt);
+        deadlineStatus.textContent = "Current: " + openAt.toLocaleString();
+      } else {
+        deadlineStatus.textContent = "Not set";
+      }
+    }
+
+    function renderResults() {
+      const q = searchInput.value.trim().toLowerCase();
+      const sortMode = sortSelect.value;
+
+      const rankedAll = CANDIDATES
+        .map(function (name) {
+          return { name: name, votes: counts[name] ?? 0 };
+        })
+        .sort(function (a, b) {
+          return b.votes - a.votes || a.name.localeCompare(b.name, undefined, { numeric: true });
+        });
+
+      totalVotesEl.textContent = String(totalVotes);
+      leaderEl.textContent = totalVotes > 0
+        ? rankedAll[0].name + " (" + rankedAll[0].votes + ")"
+        : "No votes yet";
+
+      let rows = CANDIDATES
+        .filter(function (name) {
+          return name.toLowerCase().includes(q);
+        })
+        .map(function (name) {
+          const votes = counts[name] ?? 0;
+          const pct = totalVotes > 0 ? ((votes / totalVotes) * 100).toFixed(1) : "0.0";
+          return { name: name, votes: votes, pct: pct };
+        });
+
+      if (sortMode === "votes") {
+        rows.sort(function (a, b) {
+          return b.votes - a.votes || a.name.localeCompare(b.name, undefined, { numeric: true });
+        });
+      }
+
+      resultsList.innerHTML = rows
+        .map(function (r) {
+          return (
+            '<div class="flex items-center justify-between rounded-xl bg-slate-950 border border-slate-800 px-4 py-2.5 text-sm">' +
+            "<span>" + r.name + "</span>" +
+            '<span class="text-slate-300">' + r.votes + " (" + r.pct + "%)</span>" +
+            "</div>"
+          );
+        })
+        .join("");
+    }
+
+    async function init() {
+      const { data: { session } } = await sb.auth.getSession();
+      const userEmail = session?.user?.email || "";
+      const isAdmin = userEmail.toLowerCase() === ADMIN_EMAIL.toLowerCase();
+
+      const { data: config } = await sb
+        .from("election_config")
+        .select("results_open_at")
+        .eq("id", 1)
+        .single();
+
+      const openAt = config?.results_open_at ? new Date(config.results_open_at) : null;
+      syncAdminDeadlineUI(isAdmin, openAt);
+      summaryText.textContent = isAdmin
+        ? "Logged in as Admin (" + userEmail + ")"
+        : "Public Results View";
+      renderResults();
+    }
+
+    saveDeadlineBtn.addEventListener("click", async function () {
+      if (!deadlineInput.value) {
+        deadlineStatus.textContent = "Please pick a date & time";
+        return;
+      }
+      saveDeadlineBtn.disabled = true;
+      deadlineStatus.textContent = "Saving...";
+
+      const selectedDate = new Date(deadlineInput.value);
+      const { error } = await sb
+        .from("election_config")
+        .update({ results_open_at: selectedDate.toISOString() })
+        .eq("id", 1);
+
+      saveDeadlineBtn.disabled = false;
+      if (error) {
+        deadlineStatus.textContent = "Save failed: " + error.message;
+      } else {
+        deadlineStatus.textContent = "Saved: " + selectedDate.toLocaleString();
+      }
+    });
+
+    searchInput.addEventListener("input", renderResults);
+    sortSelect.addEventListener("change", renderResults);
+    refreshBtn.addEventListener("click", init);
+
+    init();
+  </script>
+</body>
+</html>

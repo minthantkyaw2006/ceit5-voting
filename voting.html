@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CEIT 5th Batch Voting - Cast Vote</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4">
+  <div class="w-full max-w-xl rounded-2xl bg-slate-900 border border-slate-800 p-6 space-y-5 shadow-xl">
+    <!-- Header -->
+    <div class="flex items-start justify-between gap-4">
+      <div>
+        <p class="text-xs uppercase tracking-wider text-sky-400 font-semibold">CEIT 5th Batch</p>
+        <h1 class="text-2xl font-bold mt-1">Cast Your Vote (ICEIT 1 - ICEIT 45)</h1>
+        <p id="voterInfo" class="text-sm text-slate-400 mt-1">Checking session...</p>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <a
+          href="results.html"
+          class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 text-xs font-medium"
+        >
+          View Results
+        </a>
+        <button
+          id="signOutBtn"
+          type="button"
+          class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium"
+        >
+          Sign Out
+        </button>
+      </div>
+    </div>
+
+    <!-- Deadline Banner -->
+    <div id="deadlineBanner" class="hidden rounded-xl bg-amber-950/50 border border-amber-700/60 px-3.5 py-2.5 text-xs text-amber-200"></div>
+
+    <!-- Search -->
+    <input
+      id="searchInput"
+      type="text"
+      placeholder="Search ICEIT 1 to ICEIT 45..."
+      class="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm focus:outline-none focus:border-sky-500"
+    />
+
+    <!-- Vote Form -->
+    <form id="voteForm" class="space-y-3">
+      <div
+        id="candidateList"
+        class="max-h-80 overflow-y-auto space-y-2 pr-1"
+      ></div>
+
+      <button
+        id="submitBtn"
+        type="submit"
+        class="w-full mt-2 py-2.5 px-4 rounded-xl bg-sky-500 text-slate-950 font-semibold hover:bg-sky-400 transition disabled:opacity-50"
+      >
+        Submit Vote
+      </button>
+    </form>
+
+    <!-- Status / Error Box -->
+    <div id="msgBox" class="hidden rounded-xl p-3 text-sm space-y-2"></div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://pvwnscixofzoxnvmxand.supabase.co";
+    const SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY";
+
+    const CANDIDATES = Array.from({ length: 45 }, (_, i) => ICEIT ${i + 1});
+
+    const sb = window.supabase.createClient(SUPABASE,sb_publishable_NEXOOh-R1mHvuGxtKag7Uw_pvpM4Ld7);
+
+    const voterInfo = document.getElementById("voterInfo");
+    const deadlineBanner = document.getElementById("deadlineBanner");
+    const searchInput = document.getElementById("searchInput");
+    const voteForm = document.getElementById("voteForm");
+    const candidateList = document.getElementById("candidateList");
+    const submitBtn = document.getElementById("submitBtn");
+    const signOutBtn = document.getElementById("signOutBtn");
+    const msgBox = document.getElementById("msgBox");
+
+    let currentEmail = null;
+    let selectedCandidate = null;
+    let votingClosed = false;
+
+    function setInputsDisabled(disabled) {
+      submitBtn.disabled = disabled;
+      searchInput.disabled = disabled;
+      candidateList.querySelectorAll('input[name="candidate"]').forEach(el => {
+        el.disabled = disabled;
+      });
+    }
+
+    function renderCandidates(filterText = "") {
+      const q = filterText.trim().toLowerCase();
+      const filtered = CANDIDATES.filter(name => name.toLowerCase().includes(q));
+
+      candidateList.innerHTML = filtered.map((name, idx) => {
+        const checked = selectedCandidate === name ? "checked" : "";
+        return 
+          <label class="flex items-center gap-3 p-3 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer hover:border-sky-500">
+            <input
+              type="radio"
+              name="candidate"
+              value="${name}"
+              ${checked}
+              ${idx === 0 && !selectedCandidate ? "required" : ""}
+              ${votingClosed ? "disabled" : ""}
+              class="accent-sky-500"
+            />
+            <span class="text-sm font-medium">${name}</span>
+          </label>
+        ;
+      }).join("");
+    }
+
+    candidateList.addEventListener("change", (e) => {
+      if (e.target.name === "candidate") {
+        selectedCandidate = e.target.value;
+      }
+    });
+
+    searchInput.addEventListener("input", () => {
+      renderCandidates(searchInput.value);
+    });
+
+    function showMsg(text, ok = true, showResultsLink = false) {
+      msgBox.className = ok
+        ? "rounded-xl bg-emerald-950/60 border border-emerald-700/60 p-3 text-sm text-emerald-300 space-y-2"
+        : "rounded-xl bg-rose-950/60 border border-rose-700/60 p-3 text-sm text-rose-300 space-y-2";
+      msgBox.innerHTML = 
+        <p>${text}</p>
+        ${showResultsLink ? '<a href="results.html" class="inline-block underline font-semibold">Go to Live Results →</a>' : ""}
+      ;
+      msgBox.classList.remove("hidden");
+    }
+
+    async function getDeadline() {
+      const { data, error } = await sb
+        .from("election_config")
+        .select("results_open_at")
+        .eq("id", 1)
+        .maybeSingle();
+
+      if (error || !data?.results_open_at) return null;
+      return new Date(data.results_open_at);
+    }
+
+    async function applyDeadlineLock() {
+      const deadline = await getDeadline();
+      if (!deadline) return false;
+
+      deadlineBanner.classList.remove("hidden");
+      deadlineBanner.textContent = Voting deadline: ${deadline.toLocaleString()};
+
+      if (Date.now() >= deadline.getTime()) {
+        votingClosed = true;
+        setInputsDisabled(true);
+        showMsg(
+          Voting period ended at ${deadline.toLocaleString()}. No more votes accepted.,
+          false,
+          true
+        );
+        return true;
+      }
+      return false;
+    }
+
+    renderCandidates();
+
+    (async () => {
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session?.user?.email) {
+        window.location.href = "index.html";
+        return;
+      }
+
+      currentEmail = session.user.email;
+      voterInfo.textContent = "Signed in as: " + currentEmail;
+
+      const closed = await applyDeadlineLock();
+      if (closed) return;
+
+      // RLS restricts votes SELECT to admin/deadline, so ignore read errors cleanly
+      const { data: existing, error: existingErr } = await sb
+        .from("votes")
+        .select("candidate")
+        .eq("voter_email", currentEmail)
+        .maybeSingle();
+
+      if (!existingErr && existing) {
+        setInputsDisabled(true);
+        showMsg("You already voted for " + existing.candidate + ".", true, true);
+      }
+    })();
+
+    voteForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!currentEmail) return;
+
+      if (await applyDeadlineLock()) {
+        return;
+      }
+
+      const checkedInput = voteForm.querySelector('input[name="candidate"]:checked');
+      const choice = checkedInput ? checkedInput.value : selectedCandidate;
+      if (!choice) {
+        showMsg("Please select an ICEIT choice first.", false);
+        return;
+      }
+
+      submitBtn.disabled = true;
+      const { error } = await sb
+        .from("votes")
+        .insert({ voter_email: currentEmail, candidate: choice });
+
+      if (error) {
+        submitBtn.disabled = false;
+        if (error.code === "23505") {
+          setInputsDisabled(true);
+          showMsg("This Gmail account has already cast a vote.", false, true);
+        } else if (error.code === "42501") {
+          votingClosed = true;
+          setInputsDisabled(true);
+          showMsg("Voting period has ended (blocked by server policy).", false, true);
+        } else {
+          showMsg("Vote error: " + error.message, false);
+        }
+        return;
+      }
+
+      setInputsDisabled(true);
+      showMsg("Your vote for " + choice + " has been recorded.", true, true);
+    });
+
+    signOutBtn.addEventListener("click", async () => {
+      await sb.auth.signOut();
+      window.location.href = "index.html";
+    });
+  </script>
+</body>
+</html>
