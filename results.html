@@ -7,280 +7,344 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
-<body class="min-h-screen bg-slate-950 text-slate-100 p-4 md:p-8">
-  <div class="max-w-3xl mx-auto rounded-2xl bg-slate-900 border border-slate-800 p-6 space-y-6 shadow-xl">
+<body class="min-h-screen bg-slate-950 text-slate-100 p-4 sm:p-6">
+  <div class="max-w-4xl mx-auto space-y-6">
     <!-- Header -->
-    <div class="flex flex-wrap items-center justify-between gap-4">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-2xl bg-slate-900 border border-slate-800 p-5">
       <div>
         <p class="text-xs uppercase tracking-wider text-sky-400 font-semibold">CEIT 5th Batch</p>
         <h1 class="text-2xl font-bold mt-1">Live Voting Results (ICEIT 1 - ICEIT 45)</h1>
-        <p id="summaryText" class="text-sm text-slate-400 mt-1">Checking access...</p>
+        <p id="sessionInfo" class="text-sm text-slate-400 mt-1">Checking session...</p>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <a
+          href="voting.html"
+          class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-medium"
+        >
+          Back to Voting
+        </a>
         <button
           id="refreshBtn"
           type="button"
-          class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-medium"
+          class="px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-sm font-semibold"
         >
           Refresh
         </button>
-        <a
-          href="voting.html"
-          class="px-3.5 py-2 rounded-xl bg-sky-500 text-slate-950 hover:bg-sky-400 text-sm font-semibold"
-        >
-          Back to Vote
-        </a>
-      </div>
-    </div>
-
-    <!-- KPI Cards + CSV Export -->
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-      <div class="rounded-xl bg-slate-950 border border-slate-800 p-4">
-        <p class="text-xs text-slate-400">Total Votes</p>
-        <p id="totalVotesEl" class="text-2xl font-bold mt-1">0</p>
-      </div>
-      <div class="rounded-xl bg-slate-950 border border-slate-800 p-4">
-        <p class="text-xs text-slate-400">Leading Choice</p>
-        <p id="leaderEl" class="text-lg font-bold text-sky-400 mt-1">-</p>
-      </div>
-      <div class="rounded-xl bg-slate-950 border border-slate-800 p-4 flex items-center justify-between gap-2">
-        <div>
-          <p class="text-xs text-slate-400">Admin Report</p>
-          <p class="text-sm font-medium mt-1">Download CSV</p>
-        </div>
         <button
           id="exportCsvBtn"
           type="button"
-          disabled
-          class="px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400 disabled:opacity-40"
+          class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-semibold"
         >
           CSV
+        </button>
+        <button
+          id="signOutBtn"
+          type="button"
+          class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-medium"
+        >
+          Sign Out
         </button>
       </div>
     </div>
 
-    <!-- Admin Deadline Editor (Admin Gmail only) -->
-    <div id="adminDeadlinePanel" class="hidden rounded-xl bg-slate-950 border border-slate-800 p-4 space-y-3">
-      <div class="flex flex-wrap items-center justify-between gap-2">
+    <!-- Admin Controls (Visible only to Admin) -->
+    <div id="adminControls" class="hidden rounded-2xl bg-slate-900 border border-amber-500/40 p-5 space-y-3">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div>
           <p class="text-xs uppercase tracking-wider text-amber-400 font-semibold">Admin Controls</p>
-          <p class="text-sm text-slate-300">Change voting deadline / results unlock time</p>
+          <h2 class="text-lg font-bold">Change Voting Deadline (MMT, UTC+06:30)</h2>
         </div>
-        <span id="deadlineStatus" class="text-xs text-slate-400"></span>
+        <span id="currentDeadlineText" class="text-xs text-slate-300 bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-lg">
+          Current: Loading...
+        </span>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="flex flex-col sm:flex-row gap-3">
         <input
           id="deadlineInput"
           type="datetime-local"
-          class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-slate-100 focus:outline-none focus:border-amber-400"
+          class="flex-1 px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm focus:outline-none focus:border-amber-400"
         />
         <button
           id="saveDeadlineBtn"
           type="button"
-          class="px-4 py-2 rounded-xl bg-amber-400 text-slate-950 text-sm font-semibold hover:bg-amber-300 disabled:opacity-50"
+          class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-sm font-semibold shrink-0"
         >
           Save Deadline
         </button>
       </div>
+      <p id="deadlineStatus" class="text-xs text-slate-400"></p>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4">
+        <p class="text-xs text-slate-400">Total Votes</p>
+        <p id="totalVotes" class="text-3xl font-bold mt-1">0</p>
+      </div>
+      <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4">
+        <p class="text-xs text-slate-400">Leading Choice</p>
+        <p id="leadingChoice" class="text-xl font-bold mt-2 text-sky-400">-</p>
+      </div>
+      <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4">
+        <p class="text-xs text-slate-400">Last Updated (MMT)</p>
+        <p id="lastUpdated" class="text-sm font-semibold mt-2 text-slate-200">-</p>
+      </div>
     </div>
 
     <!-- Search & Sort -->
-    <div class="flex flex-wrap items-center gap-3">
+    <div class="flex flex-col sm:flex-row gap-3">
       <input
         id="searchInput"
         type="text"
-        placeholder="Filter ICEIT 1 to ICEIT 45..."
-        class="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm focus:outline-none focus:border-sky-500"
+        placeholder="Search ICEIT 1 to ICEIT 45..."
+        class="flex-1 px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-sm focus:outline-none focus:border-sky-500"
       />
       <select
         id="sortSelect"
-        class="px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm focus:outline-none focus:border-sky-500"
+        class="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-sm focus:outline-none focus:border-sky-500"
       >
-        <option value="votes">Sort: Highest Votes</option>
-        <option value="order">Sort: ICEIT 1 → 45</option>
+        <option value="votes_desc">Highest Votes</option>
+        <option value="id_asc">ICEIT 1 → 45</option>
       </select>
     </div>
 
-    <!-- Results / Countdown Container -->
-    <div id="resultsList" class="space-y-2.5 max-h-[60vh] overflow-y-auto pr-1"></div>
+    <!-- Status Box -->
+    <div id="statusBox" class="hidden rounded-xl p-3.5 text-sm"></div>
+
+    <!-- Results Table -->
+    <div class="rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead class="bg-slate-950/80 text-slate-400 text-xs uppercase">
+            <tr>
+              <th class="px-4 py-3">Candidate</th>
+              <th class="px-4 py-3">Votes</th>
+              <th class="px-4 py-3">Share</th>
+              <th class="px-4 py-3 w-1/3">Bar</th>
+            </tr>
+          </thead>
+          <tbody id="resultsBody" class="divide-y divide-slate-800/80"></tbody>
+        </table>
+      </div>
+    </div>
   </div>
 
   <script>
     const SUPABASE_URL = "https://pvwnscixofzoxnvmxand.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_NEXOOh-R1mHvuGxtKag7Uw_pvpM4Ld7";
     const ADMIN_EMAIL = "minthantkyaw.boy@gmail.com";
-
-    const CANDIDATES = Array.from({ length: 45 }, function (_, i) {
-      return "ICEIT " + (i + 1);
-    });
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const summaryText = document.getElementById("summaryText");
-    const resultsList = document.getElementById("resultsList");
-    const totalVotesEl = document.getElementById("totalVotesEl");
-    const leaderEl = document.getElementById("leaderEl");
-    const exportCsvBtn = document.getElementById("exportCsvBtn");
-    const refreshBtn = document.getElementById("refreshBtn");
-    const searchInput = document.getElementById("searchInput");
-    const sortSelect = document.getElementById("sortSelect");
+    const CANDIDATES = Array.from({ length: 45 }, (_, i) => ({
+      id: i + 1,
+      name: `ICEIT ${i + 1}`
+    }));
 
-    const adminDeadlinePanel = document.getElementById("adminDeadlinePanel");
+    const sessionInfo = document.getElementById("sessionInfo");
+    const adminControls = document.getElementById("adminControls");
+    const currentDeadlineText = document.getElementById("currentDeadlineText");
     const deadlineInput = document.getElementById("deadlineInput");
     const saveDeadlineBtn = document.getElementById("saveDeadlineBtn");
     const deadlineStatus = document.getElementById("deadlineStatus");
+    const totalVotesEl = document.getElementById("totalVotes");
+    const leadingChoiceEl = document.getElementById("leadingChoice");
+    const lastUpdatedEl = document.getElementById("lastUpdated");
+    const searchInput = document.getElementById("searchInput");
+    const sortSelect = document.getElementById("sortSelect");
+    const refreshBtn = document.getElementById("refreshBtn");
+    const exportCsvBtn = document.getElementById("exportCsvBtn");
+    const signOutBtn = document.getElementById("signOutBtn");
+    const statusBox = document.getElementById("statusBox");
+    const resultsBody = document.getElementById("resultsBody");
 
-    let counts = Object.fromEntries(CANDIDATES.map(function (c) {
-      return [c, 0];
-    }));
-    let totalVotes = 0;
-    let rawVotes = [];
+    let latestRows = [];
+    let currentEmail = null;
 
-    function toLocalDatetimeValue(date) {
-      const pad = function (n) {
-        return String(n).padStart(2, "0");
-      };
-      return (
-        date.getFullYear() +
-        "-" +
-        pad(date.getMonth() + 1) +
-        "-" +
-        pad(date.getDate()) +
-        "T" +
-        pad(date.getHours()) +
-        ":" +
-        pad(date.getMinutes())
-      );
-    }
-
-    function syncAdminDeadlineUI(isAdmin, openAt) {
-      if (!isAdmin) {
-        adminDeadlinePanel.classList.add("hidden");
-        return;
-      }
-      adminDeadlinePanel.classList.remove("hidden");
-      if (openAt) {
-        deadlineInput.value = toLocalDatetimeValue(openAt);
-        deadlineStatus.textContent = "Current: " + openAt.toLocaleString();
-      } else {
-        deadlineStatus.textContent = "Not set";
-      }
-    }
-
-    function renderResults() {
-      const q = searchInput.value.trim().toLowerCase();
-      const sortMode = sortSelect.value;
-
-      const rankedAll = CANDIDATES
-        .map(function (name) {
-          return { name: name, votes: counts[name] ?? 0 };
-        })
-        .sort(function (a, b) {
-          return b.votes - a.votes || a.name.localeCompare(b.name, undefined, { numeric: true });
-        });
-
-      totalVotesEl.textContent = String(totalVotes);
-      leaderEl.textContent = totalVotes > 0
-        ? rankedAll[0].name + " (" + rankedAll[0].votes + ")"
-        : "No votes yet";
-
-      let rows = CANDIDATES
-        .filter(function (name) {
-          return name.toLowerCase().includes(q);
-        })
-        .map(function (name) {
-          const votes = counts[name] ?? 0;
-          const pct = totalVotes > 0 ? ((votes / totalVotes) * 100).toFixed(1) : "0.0";
-          return { name: name, votes: votes, pct: pct };
-        });
-
-      if (sortMode === "votes") {
-        rows.sort(function (a, b) {
-          return b.votes - a.votes || a.name.localeCompare(b.name, undefined, { numeric: true });
-        });
-      }
-
-      resultsList.innerHTML = rows
-        .map(function (r) {
-          return (
-            '<div class="flex items-center justify-between rounded-xl bg-slate-950 border border-slate-800 px-4 py-2.5 text-sm">' +
-            "<span>" + r.name + "</span>" +
-            '<span class="text-slate-300">' + r.votes + " (" + r.pct + "%)</span>" +
-            "</div>"
-          );
-        })
-        .join("");
-    }
-
-    async function loadVotes() {
-      counts = Object.fromEntries(CANDIDATES.map(function (c) {
-        return [c, 0];
-      }));
-      totalVotes = 0;
-      rawVotes = [];
-
-      const { data, error } = await sb
-        .from("votes")
-        .select("candidate_id, candidate_name, voter_email, created_at");
-
-      if (error) {
-        exportCsvBtn.disabled = true;
-        return { error: error };
-      }
-
-      rawVotes = data || [];
-      totalVotes = rawVotes.length;
-
-      rawVotes.forEach(function (row) {
-        const label = row.candidate_name
-          || (row.candidate_id ? "ICEIT " + row.candidate_id : null);
-        if (label && Object.prototype.hasOwnProperty.call(counts, label)) {
-          counts[label] += 1;
-        }
+    function formatMMT(dateInput) {
+      const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+      return d.toLocaleString("en-GB", {
+        timeZone: "Asia/Yangon",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit"
       });
-
-      exportCsvBtn.disabled = totalVotes === 0;
-      return { error: null };
     }
 
-    async function init() {
-      const { data: { session } } = await sb.auth.getSession();
-      const userEmail = session?.user?.email || "";
-      const isAdmin = userEmail.toLowerCase() === ADMIN_EMAIL.toLowerCase();
+    function toDatetimeLocalMMT(dateInput) {
+      const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+      const parts = new Intl.DateTimeFormat("sv-SE", {
+        timeZone: "Asia/Yangon",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false
+      }).formatToParts(d);
 
-      const { data: config } = await sb
+      const map = Object.fromEntries(parts.map(p => [p.type, p.value]));
+      return `${map.year}-${map.month}-${map.day}T${map.hour}:${map.minute}`;
+    }
+
+    function showStatus(msg, isError = false) {
+      statusBox.className = isError
+        ? "rounded-xl bg-rose-950/60 border border-rose-700/60 p-3.5 text-sm text-rose-300"
+        : "rounded-xl bg-slate-900 border border-slate-700 p-3.5 text-sm text-slate-300";
+      statusBox.textContent = msg;
+      statusBox.classList.remove("hidden");
+    }
+
+    function showDeadlineStatus(msg, ok = true) {
+      deadlineStatus.className = ok ? "text-xs text-emerald-400" : "text-xs text-rose-400";
+      deadlineStatus.textContent = msg;
+    }
+
+    async function loadDeadline() {
+      const { data, error } = await sb
         .from("election_config")
         .select("results_open_at")
         .eq("id", 1)
         .maybeSingle();
 
-      const openAt = config?.results_open_at ? new Date(config.results_open_at) : null;
-      syncAdminDeadlineUI(isAdmin, openAt);
-
-      const voteResult = await loadVotes();
-      if (voteResult.error) {
-        summaryText.textContent =
-          (isAdmin ? "Admin (" + userEmail + ") — " : "") +
-          "Cannot read votes: " + voteResult.error.message;
-      } else {
-        summaryText.textContent = isAdmin
-          ? "Logged in as Admin (" + userEmail + ")"
-          : "Public Results View";
+      if (error) {
+        currentDeadlineText.textContent = "Current: Error";
+        showDeadlineStatus("Deadline ဖတ်မရပါ: " + error.message, false);
+        return;
       }
 
+      if (data?.results_open_at) {
+        const dt = new Date(data.results_open_at);
+        currentDeadlineText.textContent = `Current (MMT): ${formatMMT(dt)}`;
+        deadlineInput.value = toDatetimeLocalMMT(dt);
+      } else {
+        currentDeadlineText.textContent = "Current: Not set";
+      }
+    }
+
+    function renderResults() {
+      const total = latestRows.length;
+      const counts = new Map(CANDIDATES.map(c => [c.id, 0]));
+
+      for (const row of latestRows) {
+        const id = Number(row.candidate_id);
+        if (counts.has(id)) {
+          counts.set(id, counts.get(id) + 1);
+        }
+      }
+
+      let items = CANDIDATES.map(c => {
+        const votes = counts.get(c.id) || 0;
+        const pct = total > 0 ? (votes / total) * 100 : 0;
+        return { ...c, votes, pct };
+      });
+
+      const q = searchInput.value.trim().toLowerCase();
+      if (q) {
+        items = items.filter(item => item.name.toLowerCase().includes(q));
+      }
+
+      if (sortSelect.value === "votes_desc") {
+        items.sort((a, b) => b.votes - a.votes || a.id - b.id);
+      } else {
+        items.sort((a, b) => a.id - b.id);
+      }
+
+      totalVotesEl.textContent = String(total);
+
+      const sortedByVotes = [...CANDIDATES]
+        .map(c => ({ name: c.name, votes: counts.get(c.id) || 0 }))
+        .sort((a, b) => b.votes - a.votes);
+
+      if (total > 0 && sortedByVotes[0].votes > 0) {
+        leadingChoiceEl.textContent = `${sortedByVotes[0].name} (${sortedByVotes[0].votes})`;
+      } else {
+        leadingChoiceEl.textContent = "-";
+      }
+
+      lastUpdatedEl.textContent = formatMMT(new Date());
+
+      resultsBody.innerHTML = items.map(item => `
+        <tr>
+          <td class="px-4 py-3 font-medium">${item.name}</td>
+          <td class="px-4 py-3">${item.votes}</td>
+          <td class="px-4 py-3 text-slate-400">${item.pct.toFixed(1)}%</td>
+          <td class="px-4 py-3">
+            <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
+              <div class="h-full bg-sky-400" style="width: ${item.pct.toFixed(1)}%"></div>
+            </div>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    async function loadResults() {
+      const { data, error } = await sb
+        .from("votes")
+        .select("candidate_id, candidate_name");
+
+      if (error) {
+        showStatus("Cannot read votes (check RLS SELECT policy): " + error.message, true);
+        return;
+      }
+
+      statusBox.classList.add("hidden");
+      latestRows = data || [];
       renderResults();
     }
 
-    exportCsvBtn.addEventListener("click", function () {
-      if (totalVotes === 0) return;
-      const lines = [
-        "candidate,votes,percentage",
-        ...CANDIDATES.map(function (name) {
-          const v = counts[name] ?? 0;
-          const pct = totalVotes > 0 ? ((v / totalVotes) * 100).toFixed(1) : "0.0";
-          return `"${name}",${v},${pct}%`;
-        })
-      ];
+    saveDeadlineBtn.addEventListener("click", async () => {
+      const rawVal = deadlineInput.value;
+      if (!rawVal) {
+        showDeadlineStatus("ရက်စွဲနဲ့ အချိန်ကို အရင်ရွေးပါ။", false);
+        return;
+      }
+
+      const normalized = rawVal.length === 16 ? `${rawVal}:00` : rawVal;
+      const parsedDate = new Date(`${normalized}+06:30`);
+
+      if (Number.isNaN(parsedDate.getTime())) {
+        showDeadlineStatus("ရက်စွဲ format မမှန်ပါ။", false);
+        return;
+      }
+
+      saveDeadlineBtn.disabled = true;
+      const { data, error } = await sb
+        .from("election_config")
+        .update({ results_open_at: parsedDate.toISOString() })
+        .eq("id", 1)
+        .select("results_open_at")
+        .single();
+      saveDeadlineBtn.disabled = false;
+
+      if (error) {
+        showDeadlineStatus("Save failed: " + error.message, false);
+        return;
+      }
+
+      const savedDt = new Date(data.results_open_at);
+      currentDeadlineText.textContent = `Current (MMT): ${formatMMT(savedDt)}`;
+      deadlineInput.value = toDatetimeLocalMMT(savedDt);
+      showDeadlineStatus(`Saved (MMT): ${formatMMT(savedDt)}`, true);
+    });
+
+    exportCsvBtn.addEventListener("click", () => {
+      const total = latestRows.length;
+      const counts = new Map(CANDIDATES.map(c => [c.id, 0]));
+      for (const row of latestRows) {
+        const id = Number(row.candidate_id);
+        if (counts.has(id)) counts.set(id, counts.get(id) + 1);
+      }
+
+      const lines = ["Candidate,Votes,Percentage"];
+      for (const c of CANDIDATES) {
+        const votes = counts.get(c.id) || 0;
+        const pct = total > 0 ? ((votes / total) * 100).toFixed(2) : "0.00";
+        lines.push(`"${c.name}",${votes},${pct}%`);
+      }
+
       const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -290,33 +354,36 @@
       URL.revokeObjectURL(url);
     });
 
-    saveDeadlineBtn.addEventListener("click", async function () {
-      if (!deadlineInput.value) {
-        deadlineStatus.textContent = "Please pick a date & time";
-        return;
-      }
-      saveDeadlineBtn.disabled = true;
-      deadlineStatus.textContent = "Saving...";
-
-      const selectedDate = new Date(deadlineInput.value);
-      const { error } = await sb
-        .from("election_config")
-        .update({ results_open_at: selectedDate.toISOString() })
-        .eq("id", 1);
-
-      saveDeadlineBtn.disabled = false;
-      if (error) {
-        deadlineStatus.textContent = "Save failed: " + error.message;
-      } else {
-        deadlineStatus.textContent = "Saved: " + selectedDate.toLocaleString();
-      }
+    refreshBtn.addEventListener("click", async () => {
+      await loadDeadline();
+      await loadResults();
     });
 
     searchInput.addEventListener("input", renderResults);
     sortSelect.addEventListener("change", renderResults);
-    refreshBtn.addEventListener("click", init);
 
-    init();
+    signOutBtn.addEventListener("click", async () => {
+      await sb.auth.signOut();
+      window.location.href = "index.html";
+    });
+
+    (async () => {
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session?.user?.email) {
+        window.location.href = "index.html";
+        return;
+      }
+
+      currentEmail = session.user.email.toLowerCase();
+      sessionInfo.textContent = `Signed in as: ${session.user.email}`;
+
+      if (currentEmail === ADMIN_EMAIL.toLowerCase()) {
+        adminControls.classList.remove("hidden");
+        await loadDeadline();
+      }
+
+      await loadResults();
+    })();
   </script>
 </body>
 </html>
