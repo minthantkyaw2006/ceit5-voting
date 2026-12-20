@@ -134,6 +134,7 @@
       return [c, 0];
     }));
     let totalVotes = 0;
+    let rawVotes = [];
 
     function toLocalDatetimeValue(date) {
       const pad = function (n) {
@@ -211,6 +212,37 @@
         .join("");
     }
 
+    async function loadVotes() {
+      counts = Object.fromEntries(CANDIDATES.map(function (c) {
+        return [c, 0];
+      }));
+      totalVotes = 0;
+      rawVotes = [];
+
+      const { data, error } = await sb
+        .from("votes")
+        .select("candidate_id, candidate_name, voter_email, created_at");
+
+      if (error) {
+        exportCsvBtn.disabled = true;
+        return { error: error };
+      }
+
+      rawVotes = data || [];
+      totalVotes = rawVotes.length;
+
+      rawVotes.forEach(function (row) {
+        const label = row.candidate_name
+          || (row.candidate_id ? "ICEIT " + row.candidate_id : null);
+        if (label && Object.prototype.hasOwnProperty.call(counts, label)) {
+          counts[label] += 1;
+        }
+      });
+
+      exportCsvBtn.disabled = totalVotes === 0;
+      return { error: null };
+    }
+
     async function init() {
       const { data: { session } } = await sb.auth.getSession();
       const userEmail = session?.user?.email || "";
@@ -220,15 +252,43 @@
         .from("election_config")
         .select("results_open_at")
         .eq("id", 1)
-        .single();
+        .maybeSingle();
 
       const openAt = config?.results_open_at ? new Date(config.results_open_at) : null;
       syncAdminDeadlineUI(isAdmin, openAt);
-      summaryText.textContent = isAdmin
-        ? "Logged in as Admin (" + userEmail + ")"
-        : "Public Results View";
+
+      const voteResult = await loadVotes();
+      if (voteResult.error) {
+        summaryText.textContent =
+          (isAdmin ? "Admin (" + userEmail + ") — " : "") +
+          "Cannot read votes: " + voteResult.error.message;
+      } else {
+        summaryText.textContent = isAdmin
+          ? "Logged in as Admin (" + userEmail + ")"
+          : "Public Results View";
+      }
+
       renderResults();
     }
+
+    exportCsvBtn.addEventListener("click", function () {
+      if (totalVotes === 0) return;
+      const lines = [
+        "candidate,votes,percentage",
+        ...CANDIDATES.map(function (name) {
+          const v = counts[name] ?? 0;
+          const pct = totalVotes > 0 ? ((v / totalVotes) * 100).toFixed(1) : "0.0";
+          return `"${name}",${v},${pct}%`;
+        })
+      ];
+      const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "ceit5-voting-results.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
 
     saveDeadlineBtn.addEventListener("click", async function () {
       if (!deadlineInput.value) {
