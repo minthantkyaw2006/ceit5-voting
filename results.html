@@ -13,7 +13,7 @@
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-2xl bg-slate-900 border border-slate-800 p-5">
       <div>
         <p class="text-xs uppercase tracking-wider text-sky-400 font-semibold">CEIT 5th Batch</p>
-        <h1 class="text-2xl font-bold mt-1">Live Voting Results (ICEIT 1 - ICEIT 45)</h1>
+        <h1 class="text-2xl font-bold mt-1">Voting Results (ICEIT 1 - ICEIT 45)</h1>
         <p id="sessionInfo" class="text-sm text-slate-400 mt-1">Checking session...</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
@@ -77,7 +77,7 @@
     </div>
 
     <!-- Summary Cards -->
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <div id="summaryGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
       <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4">
         <p class="text-xs text-slate-400">Total Votes</p>
         <p id="totalVotes" class="text-3xl font-bold mt-1">0</p>
@@ -93,7 +93,7 @@
     </div>
 
     <!-- Search & Sort -->
-    <div class="flex flex-col sm:flex-row gap-3">
+    <div id="filterBar" class="flex flex-col sm:flex-row gap-3">
       <input
         id="searchInput"
         type="text"
@@ -113,7 +113,7 @@
     <div id="statusBox" class="hidden rounded-xl p-3.5 text-sm"></div>
 
     <!-- Results Table -->
-    <div class="rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden">
+    <div id="resultsSection" class="rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden">
       <div class="overflow-x-auto">
         <table class="w-full text-left text-sm">
           <thead class="bg-slate-950/80 text-slate-400 text-xs uppercase">
@@ -147,6 +147,9 @@
     const deadlineInput = document.getElementById("deadlineInput");
     const saveDeadlineBtn = document.getElementById("saveDeadlineBtn");
     const deadlineStatus = document.getElementById("deadlineStatus");
+    const summaryGrid = document.getElementById("summaryGrid");
+    const filterBar = document.getElementById("filterBar");
+    const resultsSection = document.getElementById("resultsSection");
     const totalVotesEl = document.getElementById("totalVotes");
     const leadingChoiceEl = document.getElementById("leadingChoice");
     const lastUpdatedEl = document.getElementById("lastUpdated");
@@ -160,6 +163,7 @@
 
     let latestRows = [];
     let currentEmail = null;
+    let deadlineDate = null;
 
     function formatMMT(dateInput) {
       const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
@@ -202,6 +206,25 @@
       deadlineStatus.textContent = msg;
     }
 
+    function hideResultsUI(message, keepAdminControls = false) {
+      if (!keepAdminControls) adminControls.classList.add("hidden");
+      exportCsvBtn.classList.add("hidden");
+      refreshBtn.classList.add("hidden");
+      summaryGrid.classList.add("hidden");
+      filterBar.classList.add("hidden");
+      resultsSection.classList.add("hidden");
+      showStatus(message, true);
+    }
+
+    function showResultsUI() {
+      exportCsvBtn.classList.remove("hidden");
+      refreshBtn.classList.remove("hidden");
+      summaryGrid.classList.remove("hidden");
+      filterBar.classList.remove("hidden");
+      resultsSection.classList.remove("hidden");
+      statusBox.classList.add("hidden");
+    }
+
     async function loadDeadline() {
       const { data, error } = await sb
         .from("election_config")
@@ -212,14 +235,16 @@
       if (error) {
         currentDeadlineText.textContent = "Current: Error";
         showDeadlineStatus("Deadline ဖတ်မရပါ: " + error.message, false);
+        deadlineDate = null;
         return;
       }
 
       if (data?.results_open_at) {
-        const dt = new Date(data.results_open_at);
-        currentDeadlineText.textContent = `Current (MMT): ${formatMMT(dt)}`;
-        deadlineInput.value = toDatetimeLocalMMT(dt);
+        deadlineDate = new Date(data.results_open_at);
+        currentDeadlineText.textContent = `Current (MMT): ${formatMMT(deadlineDate)}`;
+        deadlineInput.value = toDatetimeLocalMMT(deadlineDate);
       } else {
+        deadlineDate = null;
         currentDeadlineText.textContent = "Current: Not set";
       }
     }
@@ -286,11 +311,11 @@
         .select("candidate_id, candidate_name");
 
       if (error) {
-        showStatus("Cannot read votes (check RLS SELECT policy): " + error.message, true);
+        hideResultsUI("Results are locked until deadline or restricted to Admin.", true);
         return;
       }
 
-      statusBox.classList.add("hidden");
+      showResultsUI();
       latestRows = data || [];
       renderResults();
     }
@@ -324,10 +349,16 @@
         return;
       }
 
-      const savedDt = new Date(data.results_open_at);
-      currentDeadlineText.textContent = `Current (MMT): ${formatMMT(savedDt)}`;
-      deadlineInput.value = toDatetimeLocalMMT(savedDt);
-      showDeadlineStatus(`Saved (MMT): ${formatMMT(savedDt)}`, true);
+      deadlineDate = new Date(data.results_open_at);
+      currentDeadlineText.textContent = `Current (MMT): ${formatMMT(deadlineDate)}`;
+      deadlineInput.value = toDatetimeLocalMMT(deadlineDate);
+      showDeadlineStatus(`Saved (MMT): ${formatMMT(deadlineDate)}`, true);
+
+      if (Date.now() >= deadlineDate.getTime()) {
+        await loadResults();
+      } else {
+        hideResultsUI(`Results locked until ${formatMMT(deadlineDate)} (MMT).`, true);
+      }
     });
 
     exportCsvBtn.addEventListener("click", () => {
@@ -356,6 +387,15 @@
 
     refreshBtn.addEventListener("click", async () => {
       await loadDeadline();
+      if (!deadlineDate || Date.now() < deadlineDate.getTime()) {
+        hideResultsUI(
+          deadlineDate
+            ? `Results locked until ${formatMMT(deadlineDate)} (MMT).`
+            : "Results locked until deadline is set.",
+          true
+        );
+        return;
+      }
       await loadResults();
     });
 
@@ -377,9 +417,22 @@
       currentEmail = session.user.email.toLowerCase();
       sessionInfo.textContent = `Signed in as: ${session.user.email}`;
 
-      if (currentEmail === ADMIN_EMAIL.toLowerCase()) {
-        adminControls.classList.remove("hidden");
-        await loadDeadline();
+      if (currentEmail !== ADMIN_EMAIL.toLowerCase()) {
+        hideResultsUI("Results are restricted to Admin only after the voting deadline.", false);
+        return;
+      }
+
+      adminControls.classList.remove("hidden");
+      await loadDeadline();
+
+      if (!deadlineDate || Date.now() < deadlineDate.getTime()) {
+        hideResultsUI(
+          deadlineDate
+            ? `Results locked until ${formatMMT(deadlineDate)} (MMT).`
+            : "Results locked until deadline is set.",
+          true
+        );
+        return;
       }
 
       await loadResults();
