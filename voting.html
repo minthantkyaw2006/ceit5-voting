@@ -112,15 +112,6 @@
 
     let currentEmail = null;
     let selectedCandidateId = null;
-    let votingClosed = false;
-
-    function setInputsDisabled(disabled) {
-      submitBtn.disabled = disabled;
-      searchInput.disabled = disabled;
-      candidateList.querySelectorAll('input[name="candidate"]').forEach(el => {
-        el.disabled = disabled;
-      });
-    }
 
     function showSuccessUI(email, label) {
       votingArea.classList.add("hidden");
@@ -147,7 +138,6 @@
                 value="${cand.id}"
                 ${checked}
                 ${idx === 0 && !selectedCandidateId ? "required" : ""}
-                ${votingClosed ? "disabled" : ""}
                 class="accent-sky-500"
               />
               <span class="text-sm font-medium">${cand.name}</span>
@@ -190,51 +180,17 @@
       });
     }
 
-    async function getDeadline() {
+    async function loadDeadlineBanner() {
       const { data, error } = await sb
         .from("election_config")
         .select("results_open_at")
         .eq("id", 1)
         .maybeSingle();
 
-      if (error) {
-        console.error("election_config read error:", error);
-        return { deadline: null, error };
-      }
-      if (!data?.results_open_at) {
-        return { deadline: null, error: null };
-      }
-      return { deadline: new Date(data.results_open_at), error: null };
-    }
-
-    async function applyDeadlineLock() {
-      const { deadline, error } = await getDeadline();
-      if (error) {
-        deadlineBanner.classList.remove("hidden");
-        deadlineBanner.textContent = "Deadline ဖတ်မရပါ (RLS / Data API စစ်ပါ): " + error.message;
-        return false;
-      }
-      if (!deadline) {
-        deadlineBanner.classList.remove("hidden");
-        deadlineBanner.textContent = "Deadline မသတ်မှတ်ရသေးပါ (election_config id=1 စစ်ပါ)";
-        return false;
-      }
-
-      const label = formatMyanmarTime(deadline);
+      if (error || !data?.results_open_at) return;
+      const d = new Date(data.results_open_at);
       deadlineBanner.classList.remove("hidden");
-      deadlineBanner.textContent = `Voting deadline (MMT): ${label}`;
-
-      if (Date.now() >= deadline.getTime()) {
-        votingClosed = true;
-        setInputsDisabled(true);
-        showMsg(
-          `Voting period ended at ${label} (MMT). No more votes accepted.`,
-          false,
-          true
-        );
-        return true;
-      }
-      return false;
+      deadlineBanner.textContent = `Results open at (MMT): ${formatMyanmarTime(d)}`;
     }
 
     renderCandidates();
@@ -246,11 +202,10 @@
         return;
       }
 
-      currentEmail = session.user.email;
-      voterInfo.textContent = "Signed in as: " + currentEmail;
+      currentEmail = session.user.email.toLowerCase();
+      voterInfo.textContent = "Signed in as: " + session.user.email;
 
-      const closed = await applyDeadlineLock();
-      if (closed) return;
+      await loadDeadlineBanner();
 
       const { data: existing, error: existingErr } = await sb
         .from("votes")
@@ -260,15 +215,14 @@
 
       if (!existingErr && existing) {
         const label = existing.candidate_name || `ICEIT ${existing.candidate_id}`;
-        showSuccessUI(currentEmail, label);
+        showSuccessUI(session.user.email, label);
       }
     })();
 
     voteForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      if (!currentEmail) return;
-
-      if (await applyDeadlineLock()) {
+      if (!currentEmail) {
+        showMsg("Session expired. Please sign in again.", false);
         return;
       }
 
@@ -282,6 +236,8 @@
       }
 
       submitBtn.disabled = true;
+      msgBox.classList.add("hidden");
+
       const { error } = await sb
         .from("votes")
         .insert({
@@ -290,16 +246,13 @@
           candidate_name: chosen.name
         });
 
+      submitBtn.disabled = false;
+
       if (error) {
-        submitBtn.disabled = false;
         if (error.code === "23505") {
           showSuccessUI(currentEmail, `${chosen.name} (Already recorded)`);
-        } else if (error.code === "42501") {
-          votingClosed = true;
-          setInputsDisabled(true);
-          showMsg("Voting period has ended (blocked by server policy).", false, true);
         } else {
-          showMsg("Vote error: " + error.message, false);
+          showMsg(`Vote failed (${error.code || "ERR"}): ${error.message}`, false);
         }
         return;
       }
