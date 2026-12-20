@@ -3,242 +3,207 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CEIT 5th Batch Voting - Cast Vote</title>
+  <title>CEIT 5th Batch Voting</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
-<body class="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4">
-  <div class="w-full max-w-xl rounded-2xl bg-slate-900 border border-slate-800 p-6 space-y-5 shadow-xl">
+<body class="min-h-screen bg-slate-950 text-slate-100 p-4 sm:p-6">
+  <div class="max-w-3xl mx-auto space-y-6">
     <!-- Header -->
-    <div class="flex items-start justify-between gap-4">
+    <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-900 border border-slate-800 rounded-2xl p-5">
       <div>
-        <p class="text-xs uppercase tracking-wider text-sky-400 font-semibold">CEIT 5th Batch</p>
-        <h1 class="text-2xl font-bold mt-1">Cast Your Vote (ICEIT 1 - ICEIT 45)</h1>
-        <p id="voterInfo" class="text-sm text-slate-400 mt-1">Checking session...</p>
+        <p class="text-xs uppercase tracking-widest text-emerald-400 font-semibold">CEIT 5th Batch</p>
+        <h1 class="text-2xl font-bold mt-1">Cast Your Vote</h1>
+        <p id="userEmailLabel" class="text-xs text-slate-400 mt-1">Checking Google session...</p>
       </div>
-      <div class="flex items-center gap-2 shrink-0">
-        <a
-          href="results.html"
-          class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 text-xs font-medium"
-        >
-          View Results
+      <div class="flex items-center gap-2">
+        <a href="./result.html" class="rounded-xl bg-slate-800 hover:bg-slate-700 px-3.5 py-2 text-sm font-medium transition">
+          Results
         </a>
-        <button
-          id="signOutBtn"
-          type="button"
-          class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium"
-        >
-          Sign Out
+        <button id="logoutBtn" type="button"
+          class="rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 px-3.5 py-2 text-sm font-medium transition">
+          Sign out
         </button>
       </div>
     </div>
 
-    <!-- Deadline Banner -->
-    <div id="deadlineBanner" class="hidden rounded-xl bg-amber-950/50 border border-amber-700/60 px-3.5 py-2.5 text-xs text-amber-200"></div>
+    <!-- Voting Section -->
+    <div id="votingSection" class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-semibold">Select 1 Candidate</h2>
+        <span class="text-xs text-slate-400">1 Gmail = 1 Vote</span>
+      </div>
 
-    <!-- Search -->
-    <input
-      id="searchInput"
-      type="text"
-      placeholder="Search ICEIT 1 to ICEIT 45..."
-      class="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm focus:outline-none focus:border-sky-500"
-    />
+      <div id="candidatesList" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
 
-    <!-- Vote Form -->
-    <form id="voteForm" class="space-y-3">
-      <div
-        id="candidateList"
-        class="max-h-80 overflow-y-auto space-y-2 pr-1"
-      ></div>
+      <p id="voteError" class="text-sm text-rose-400 min-h-[1.25rem]"></p>
 
-      <button
-        id="submitBtn"
-        type="submit"
-        class="w-full mt-2 py-2.5 px-4 rounded-xl bg-sky-500 text-slate-950 font-semibold hover:bg-sky-400 transition disabled:opacity-50"
-      >
+      <button id="submitVoteBtn" type="button" disabled
+        class="w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-semibold py-3 transition">
         Submit Vote
       </button>
-    </form>
+    </div>
 
-    <!-- Status / Error Box -->
-    <div id="msgBox" class="hidden rounded-xl p-3 text-sm space-y-2"></div>
+    <!-- Success Voting UI -->
+    <div id="voteSuccessCard" class="hidden rounded-2xl bg-slate-900 border border-emerald-500/40 p-8 text-center space-y-5">
+      <div class="mx-auto w-16 h-16 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-3xl font-bold">
+        ✓
+      </div>
+      <div class="space-y-2">
+        <p class="text-xs uppercase tracking-widest text-emerald-400 font-semibold">Vote Recorded</p>
+        <h2 class="text-2xl sm:text-3xl font-bold">မဲပေးမှု အောင်မြင်ပါသည်</h2>
+        <p id="successEmail" class="text-sm text-slate-300"></p>
+        <p id="successChoice" class="text-sm text-emerald-300 font-medium"></p>
+      </div>
+      <div class="pt-2 flex flex-col sm:flex-row gap-3 justify-center">
+        <a href="./result.html"
+          class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold px-5 py-2.5 transition">
+          View Results
+        </a>
+        <a href="./index.html"
+          class="rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 font-medium px-5 py-2.5 transition">
+          Back to Home
+        </a>
+      </div>
+    </div>
   </div>
 
   <script>
     const SUPABASE_URL = "https://pvwnscixofzoxnvmxand.supabase.co";
-    const SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY";
+    const SUPABASE_ANON_KEY = "sb_publishable_NEXOOh-R1mHvuGxtKag7Uw_pvpM4Ld7";
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const CANDIDATES = Array.from({ length: 45 }, (_, i) => ICEIT ${i + 1});
+    // ကိုယ့် Supabase table / column နာမည်နဲ့ ကိုက်အောင် လိုရင် ပြင်ပါ
+    const VOTES_TABLE = "votes";
 
-    const sb = window.supabase.createClient(SUPABASE,sb_publishable_NEXOOh-R1mHvuGxtKag7Uw_pvpM4Ld7);
+    // လိုအပ်ရင် ကိုယ့် candidate list နဲ့ အစားထိုးပါ
+    const CANDIDATES = Array.from({ length: 10 }, (_, i) => ({
+      id: `ICEIT-${i + 1}`,
+      name: `ICEIT ${i + 1}`
+    }));
 
-    const voterInfo = document.getElementById("voterInfo");
-    const deadlineBanner = document.getElementById("deadlineBanner");
-    const searchInput = document.getElementById("searchInput");
-    const voteForm = document.getElementById("voteForm");
-    const candidateList = document.getElementById("candidateList");
-    const submitBtn = document.getElementById("submitBtn");
-    const signOutBtn = document.getElementById("signOutBtn");
-    const msgBox = document.getElementById("msgBox");
+    const userEmailLabel = document.getElementById("userEmailLabel");
+    const candidatesListEl = document.getElementById("candidatesList");
+    const submitVoteBtn = document.getElementById("submitVoteBtn");
+    const voteErrorEl = document.getElementById("voteError");
+    const votingSectionEl = document.getElementById("votingSection");
+    const successCardEl = document.getElementById("voteSuccessCard");
+    const successEmailEl = document.getElementById("successEmail");
+    const successChoiceEl = document.getElementById("successChoice");
 
-    let currentEmail = null;
+    let currentUser = null;
     let selectedCandidate = null;
-    let votingClosed = false;
 
-    function setInputsDisabled(disabled) {
-      submitBtn.disabled = disabled;
-      searchInput.disabled = disabled;
-      candidateList.querySelectorAll('input[name="candidate"]').forEach(el => {
-        el.disabled = disabled;
+    function showSuccessUI(email, candidateLabel) {
+      votingSectionEl.classList.add("hidden");
+      successEmailEl.textContent = `Google Account: ${email}`;
+      successChoiceEl.textContent = candidateLabel ? `Voted for: ${candidateLabel}` : "Your vote has been saved.";
+      successCardEl.classList.remove("hidden");
+    }
+
+    function renderCandidates() {
+      candidatesListEl.innerHTML = "";
+      CANDIDATES.forEach((cand) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.dataset.id = cand.id;
+        btn.className =
+          "cand-btn text-left rounded-xl border border-slate-700 bg-slate-950 hover:border-emerald-400 p-4 transition";
+        btn.innerHTML = `
+          <div class="font-semibold text-slate-100">${cand.name}</div>
+          <div class="text-xs text-slate-400 mt-0.5">${cand.id}</div>
+        `;
+        btn.addEventListener("click", () => {
+          selectedCandidate = cand;
+          document.querySelectorAll(".cand-btn").forEach((el) => {
+            el.classList.remove("border-emerald-500", "bg-emerald-500/10");
+            el.classList.add("border-slate-700", "bg-slate-950");
+          });
+          btn.classList.remove("border-slate-700", "bg-slate-950");
+          btn.classList.add("border-emerald-500", "bg-emerald-500/10");
+          submitVoteBtn.disabled = false;
+          voteErrorEl.textContent = "";
+        });
+        candidatesListEl.appendChild(btn);
       });
     }
 
-    function renderCandidates(filterText = "") {
-      const q = filterText.trim().toLowerCase();
-      const filtered = CANDIDATES.filter(name => name.toLowerCase().includes(q));
-
-      candidateList.innerHTML = filtered.map((name, idx) => {
-        const checked = selectedCandidate === name ? "checked" : "";
-        return 
-          <label class="flex items-center gap-3 p-3 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer hover:border-sky-500">
-            <input
-              type="radio"
-              name="candidate"
-              value="${name}"
-              ${checked}
-              ${idx === 0 && !selectedCandidate ? "required" : ""}
-              ${votingClosed ? "disabled" : ""}
-              class="accent-sky-500"
-            />
-            <span class="text-sm font-medium">${name}</span>
-          </label>
-        ;
-      }).join("");
-    }
-
-    candidateList.addEventListener("change", (e) => {
-      if (e.target.name === "candidate") {
-        selectedCandidate = e.target.value;
-      }
-    });
-
-    searchInput.addEventListener("input", () => {
-      renderCandidates(searchInput.value);
-    });
-
-    function showMsg(text, ok = true, showResultsLink = false) {
-      msgBox.className = ok
-        ? "rounded-xl bg-emerald-950/60 border border-emerald-700/60 p-3 text-sm text-emerald-300 space-y-2"
-        : "rounded-xl bg-rose-950/60 border border-rose-700/60 p-3 text-sm text-rose-300 space-y-2";
-      msgBox.innerHTML = 
-        <p>${text}</p>
-        ${showResultsLink ? '<a href="results.html" class="inline-block underline font-semibold">Go to Live Results →</a>' : ""}
-      ;
-      msgBox.classList.remove("hidden");
-    }
-
-    async function getDeadline() {
+    async function checkExistingVote(email) {
       const { data, error } = await sb
-        .from("election_config")
-        .select("results_open_at")
-        .eq("id", 1)
+        .from(VOTES_TABLE)
+        .select("candidate_name, candidate_id")
+        .eq("voter_email", email)
         .maybeSingle();
 
-      if (error || !data?.results_open_at) return null;
-      return new Date(data.results_open_at);
-    }
-
-    async function applyDeadlineLock() {
-      const deadline = await getDeadline();
-      if (!deadline) return false;
-
-      deadlineBanner.classList.remove("hidden");
-      deadlineBanner.textContent = Voting deadline: ${deadline.toLocaleString()};
-
-      if (Date.now() >= deadline.getTime()) {
-        votingClosed = true;
-        setInputsDisabled(true);
-        showMsg(
-          Voting period ended at ${deadline.toLocaleString()}. No more votes accepted.,
-          false,
-          true
-        );
+      if (error) {
+        console.warn("Existing vote check skipped:", error.message);
+        return false;
+      }
+      if (data) {
+        showSuccessUI(email, data.candidate_name || data.candidate_id || "Already Voted");
         return true;
       }
       return false;
     }
 
-    renderCandidates();
-
-    (async () => {
-      const { data: { session } } = await sb.auth.getSession();
-      if (!session?.user?.email) {
-        window.location.href = "index.html";
+    async function init() {
+      const { data: { session }, error } = await sb.auth.getSession();
+      if (error || !session?.user?.email) {
+        window.location.href = "./index.html";
         return;
       }
 
-      currentEmail = session.user.email;
-      voterInfo.textContent = "Signed in as: " + currentEmail;
+      currentUser = session.user;
+      userEmailLabel.textContent = `Signed in as ${currentUser.email}`;
+      userEmailLabel.className = "text-xs text-emerald-400 mt-1";
 
-      const closed = await applyDeadlineLock();
-      if (closed) return;
+      renderCandidates();
+      await checkExistingVote(currentUser.email);
+    }
 
-      // RLS restricts votes SELECT to admin/deadline, so ignore read errors cleanly
-      const { data: existing, error: existingErr } = await sb
-        .from("votes")
-        .select("candidate")
-        .eq("voter_email", currentEmail)
-        .maybeSingle();
-
-      if (!existingErr && existing) {
-        setInputsDisabled(true);
-        showMsg("You already voted for " + existing.candidate + ".", true, true);
+    submitVoteBtn.addEventListener("click", async () => {
+      voteErrorEl.textContent = "";
+      if (!currentUser?.email) {
+        window.location.href = "./index.html";
+        return;
       }
-    })();
-
-    voteForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      if (!currentEmail) return;
-
-      if (await applyDeadlineLock()) {
+      if (!selectedCandidate) {
+        voteErrorEl.textContent = "အရင်ဆုံး candidate တစ်ယောက် ရွေးချယ်ပါ။";
         return;
       }
 
-      const checkedInput = voteForm.querySelector('input[name="candidate"]:checked');
-      const choice = checkedInput ? checkedInput.value : selectedCandidate;
-      if (!choice) {
-        showMsg("Please select an ICEIT choice first.", false);
-        return;
-      }
+      submitVoteBtn.disabled = true;
+      submitVoteBtn.textContent = "Submitting...";
 
-      submitBtn.disabled = true;
-      const { error } = await sb
-        .from("votes")
-        .insert({ voter_email: currentEmail, candidate: choice });
+      try {
+        const { error } = await sb.from(VOTES_TABLE).insert({
+          voter_email: currentUser.email,
+          candidate_id: selectedCandidate.id,
+          candidate_name: selectedCandidate.name
+        });
 
-      if (error) {
-        submitBtn.disabled = false;
-        if (error.code === "23505") {
-          setInputsDisabled(true);
-          showMsg("This Gmail account has already cast a vote.", false, true);
-        } else if (error.code === "42501") {
-          votingClosed = true;
-          setInputsDisabled(true);
-          showMsg("Voting period has ended (blocked by server policy).", false, true);
-        } else {
-          showMsg("Vote error: " + error.message, false);
+        if (error) {
+          if (error.code === "23505" || /duplicate|unique/i.test(error.message)) {
+            showSuccessUI(currentUser.email, `${selectedCandidate.name} (Already recorded)`);
+            return;
+          }
+          throw error;
         }
-        return;
+
+        showSuccessUI(currentUser.email, selectedCandidate.name);
+      } catch (err) {
+        voteErrorEl.textContent = `Vote failed: ${err.message || "Unknown error"}`;
+        submitVoteBtn.disabled = false;
+        submitVoteBtn.textContent = "Submit Vote";
       }
-
-      setInputsDisabled(true);
-      showMsg("Your vote for " + choice + " has been recorded.", true, true);
     });
 
-    signOutBtn.addEventListener("click", async () => {
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
       await sb.auth.signOut();
-      window.location.href = "index.html";
+      window.location.href = "./index.html";
     });
+
+    init();
   </script>
 </body>
 </html>
