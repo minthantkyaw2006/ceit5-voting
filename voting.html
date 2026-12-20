@@ -179,6 +179,17 @@
       msgBox.classList.remove("hidden");
     }
 
+    function formatMyanmarTime(date) {
+      return date.toLocaleString("en-GB", {
+        timeZone: "Asia/Yangon",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit"
+      });
+    }
+
     async function getDeadline() {
       const { data, error } = await sb
         .from("election_config")
@@ -186,22 +197,38 @@
         .eq("id", 1)
         .maybeSingle();
 
-      if (error || !data?.results_open_at) return null;
-      return new Date(data.results_open_at);
+      if (error) {
+        console.error("election_config read error:", error);
+        return { deadline: null, error };
+      }
+      if (!data?.results_open_at) {
+        return { deadline: null, error: null };
+      }
+      return { deadline: new Date(data.results_open_at), error: null };
     }
 
     async function applyDeadlineLock() {
-      const deadline = await getDeadline();
-      if (!deadline) return false;
+      const { deadline, error } = await getDeadline();
+      if (error) {
+        deadlineBanner.classList.remove("hidden");
+        deadlineBanner.textContent = "Deadline ဖတ်မရပါ (RLS / Data API စစ်ပါ): " + error.message;
+        return false;
+      }
+      if (!deadline) {
+        deadlineBanner.classList.remove("hidden");
+        deadlineBanner.textContent = "Deadline မသတ်မှတ်ရသေးပါ (election_config id=1 စစ်ပါ)";
+        return false;
+      }
 
+      const label = formatMyanmarTime(deadline);
       deadlineBanner.classList.remove("hidden");
-      deadlineBanner.textContent = `Voting deadline: ${deadline.toLocaleString()}`;
+      deadlineBanner.textContent = `Voting deadline (MMT): ${label}`;
 
       if (Date.now() >= deadline.getTime()) {
         votingClosed = true;
         setInputsDisabled(true);
         showMsg(
-          `Voting period ended at ${deadline.toLocaleString()}. No more votes accepted.`,
+          `Voting period ended at ${label} (MMT). No more votes accepted.`,
           false,
           true
         );
